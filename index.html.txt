@@ -1,0 +1,115 @@
+import React, { useState, useEffect } from "react";
+
+export default function AILearningTool() {
+  const [form, setForm] = useState({
+    material: "POM",
+    screwDia: "",
+    shotVolume: "",
+    injTime: "",
+    gateDia: "",
+    runnerDia: "",
+  });
+
+  const [result, setResult] = useState(null);
+  const [history, setHistory] = useState([]);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("history");
+    if (saved) setHistory(JSON.parse(saved));
+  }, []);
+
+  const materialDB = {
+    POM: { maxShear: 50000 },
+    PPS: { maxShear: 60000 },
+    PBT: { maxShear: 45000 },
+    PC: { maxShear: 40000 },
+    PE: { maxShear: 30000 }
+  };
+
+  const calculate = () => {
+    const d = Number(form.screwDia);
+    const V = Number(form.shotVolume);
+    const t = Number(form.injTime);
+    const gate = Number(form.gateDia);
+    const runner = Number(form.runnerDia);
+
+    if (!d || !V || !t || !gate || !runner) return alert("Nhập thiếu dữ liệu");
+
+    const area = (Math.PI * d * d) / 4;
+    const stroke = V / area;
+    const injSpeed = stroke / t;
+    const flowRate = V / t;
+
+    const shearGate = (4 * flowRate) / (Math.PI * Math.pow(gate, 3));
+    const maxShear = materialDB[form.material].maxShear;
+
+    // AI LEARNING
+    let learnedSpeed = injSpeed;
+    let similar = history.filter(h => h.material === form.material);
+
+    if (similar.length > 0) {
+      const avg = similar.reduce((sum, h) => sum + h.speed, 0) / similar.length;
+      learnedSpeed = (injSpeed + avg) / 2;
+    }
+
+    let optimizeNote = "";
+
+    if (shearGate > maxShear) {
+      learnedSpeed *= 0.85;
+      optimizeNote = "AI: giảm speed để tránh cháy";
+    } else if (shearGate < maxShear * 0.3) {
+      learnedSpeed *= 1.15;
+      optimizeNote = "AI: tăng speed để tránh thiếu";
+    } else {
+      optimizeNote = "AI: thông số ổn định";
+    }
+
+    const vp = stroke * 0.95;
+
+    const newData = {
+      material: form.material,
+      speed: learnedSpeed
+    };
+
+    const newHistory = [...history, newData];
+    setHistory(newHistory);
+    localStorage.setItem("history", JSON.stringify(newHistory));
+
+    setResult({
+      stroke,
+      injSpeed,
+      learnedSpeed,
+      shearGate,
+      vp,
+      optimizeNote
+    });
+  };
+
+  return (
+    <div style={{ background: "#111", color: "#0f0", padding: 20, minHeight: "100vh", fontFamily: "monospace" }}>
+      <h2 style={{ color: "orange" }}>AI LEARNING TOOL</h2>
+
+      <select onChange={(e)=>setForm({...form,material:e.target.value})}>
+        {Object.keys(materialDB).map(m => <option key={m}>{m}</option>)}
+      </select>
+
+      <br/><br/>
+      <input placeholder="Screw Dia" onChange={(e)=>setForm({...form,screwDia:e.target.value})}/><br/><br/>
+      <input placeholder="Shot Volume" onChange={(e)=>setForm({...form,shotVolume:e.target.value})}/><br/><br/>
+      <input placeholder="Injection Time" onChange={(e)=>setForm({...form,injTime:e.target.value})}/><br/><br/>
+      <input placeholder="Gate Dia" onChange={(e)=>setForm({...form,gateDia:e.target.value})}/><br/><br/>
+      <button onClick={calculate}>RUN AI</button>
+
+      {result && (
+        <div style={{ marginTop: 20 }}>
+          <p>Stroke: {result.stroke.toFixed(2)} mm</p>
+          <p>Current Speed: {result.injSpeed.toFixed(2)}</p>
+          <p>AI Speed: {result.learnedSpeed.toFixed(2)}</p>
+          <p>Shear: {result.shearGate.toFixed(0)}</p>
+          <p>VP: {result.vp.toFixed(2)}</p>
+          <p style={{ color: "yellow" }}>{result.optimizeNote}</p>
+        </div>
+      )}
+    </div>
+  );
+}
